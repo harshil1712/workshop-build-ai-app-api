@@ -74,4 +74,43 @@ app.get("/api/images/:key", async (c) => {
   });
 });
 
+app.get("/api/images", async (c) => {
+  // List all objects in the R2 bucket
+  const listed = await c.env.BUCKET.list();
+
+  // Extract relevant information from each object
+  const images = listed.objects.map((obj) => {
+    // Parse the key to extract city and name
+    // Format: postcards-{city}-{name}-{timestamp}.png
+    const parts = obj.key.split('-');
+    const timestamp = parts[parts.length - 1].replace('.png', '');
+    const name = parts[parts.length - 2];
+    const city = parts.slice(1, parts.length - 2).join('-');
+
+    return {
+      key: obj.key,
+      city,
+      name,
+      timestamp: parseInt(timestamp),
+      uploaded: obj.uploaded,
+      size: obj.size
+    };
+  });
+
+  // Sort by timestamp (most recent first)
+  images.sort((a, b) => b.timestamp - a.timestamp);
+
+  return c.json({ images });
+});
+
+app.get("/api/colo", async (c) => {
+  // Get the Cloudflare location information from the request
+  const cf = c.req.raw.cf;
+  const city = cf?.city || "Unknown";
+  const country = cf?.country || "Unknown";
+  const colo = cf?.colo || "Unknown";
+
+  return c.json({ city, country, colo });
+});
+
 export default app;
